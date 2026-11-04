@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiClient, withWidth, type SharedItem, type SharedView } from '@baes/core';
 import { LegalLinks } from './legal';
+import { ContextMenu } from './menu';
+import { go } from './routes';
+import { useAuth } from './state';
 
 // ---- Icons ----
 
@@ -193,14 +196,54 @@ function HeroVisual() {
   );
 }
 
-export function Landing({ onSignIn }: { onSignIn: () => void }) {
+/** Top-right of the landing page when signed in: who you are, and a way in. */
+function AccountChip({ username }: { username: string }) {
+  const { signOut } = useAuth();
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  return (
+    <>
+      <button
+        className="landing-account"
+        aria-haspopup="menu"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setMenu(menu ? null : { x: r.right, y: r.bottom + 8 });
+        }}
+      >
+        <span className="landing-avatar" aria-hidden>
+          {username.slice(0, 1).toUpperCase()}
+        </span>
+        <span className="landing-username">{username}</span>
+      </button>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: 'Open bæs', onSelect: () => go('/app') },
+            { label: 'Sign out', onSelect: () => void signOut() },
+          ]}
+        />
+      )}
+    </>
+  );
+}
+
+export function Landing() {
+  const { user } = useAuth();
+  const enter = () => go(user ? '/app' : '/login');
   return (
     <div className="landing">
       <header className="landing-nav">
         <span className="landing-logo">bæs</span>
-        <button className="landing-signin" onClick={onSignIn}>
-          Sign in
-        </button>
+        {user ? (
+          <AccountChip username={user.username} />
+        ) : (
+          <button className="landing-signin" onClick={enter}>
+            Sign in
+          </button>
+        )}
       </header>
 
       <section className="landing-hero">
@@ -217,10 +260,12 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
             mixes and snippets, all in one library you own.
           </p>
           <div className="landing-ctas">
-            <button className="cta" onClick={onSignIn}>
-              Sign in
+            <button className="cta" onClick={enter}>
+              {user ? 'Open bæs' : 'Sign in'}
             </button>
-            <span className="cta-note">Invite only</span>
+            <span className="cta-note">
+              {user ? `Signed in as ${user.username}` : 'Invite only'}
+            </span>
           </div>
         </div>
         <HeroVisual />
@@ -299,8 +344,8 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
         <span className="landing-logo small">bæs</span>
         <span>Invite only.</span>
         <LegalLinks />
-        <button className="landing-foot-link" onClick={onSignIn}>
-          Sign in →
+        <button className="landing-foot-link" onClick={enter}>
+          {user ? 'Open bæs →' : 'Sign in →'}
         </button>
       </footer>
     </div>

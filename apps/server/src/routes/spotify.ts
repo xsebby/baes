@@ -87,7 +87,7 @@ export const spotifyRoutes: FastifyPluginAsync<RouteOpts> = async (app, { db, co
     const entry = state ? pending.get(state) : undefined;
     if (state) pending.delete(state);
     if (error || !code || !entry || entry.expiresAt < Date.now()) {
-      return reply.redirect('/?spotify=error');
+      return reply.redirect('/app/admin?spotify=error');
     }
 
     const res = await fetch('https://accounts.spotify.com/api/token', {
@@ -103,7 +103,7 @@ export const spotifyRoutes: FastifyPluginAsync<RouteOpts> = async (app, { db, co
     });
     if (!res.ok) {
       req.log.error({ status: res.status }, 'spotify token exchange failed');
-      return reply.redirect('/?spotify=error');
+      return reply.redirect('/app/admin?spotify=error');
     }
     const body = (await res.json()) as { refresh_token: string; scope: string };
 
@@ -130,7 +130,7 @@ export const spotifyRoutes: FastifyPluginAsync<RouteOpts> = async (app, { db, co
     }
 
     sync.start(entry.userId);
-    return reply.redirect('/?spotify=connected');
+    return reply.redirect('/app/admin?spotify=connected');
   });
 
   app.post('/api/spotify/sync', { preHandler: app.requireAuth }, async (req, reply) => {

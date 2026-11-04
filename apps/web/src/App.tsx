@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { PlaylistSummary, Track } from '@baes/core';
 import { AuthProvider, useAuth } from './state';
 import { PlayerProvider } from './player';
@@ -6,6 +6,7 @@ import { AddToPlaylistModal, LikesProvider, PlayerBar } from './components';
 import { FullscreenPlayer } from './Fullscreen';
 import { Landing, SharePage } from './public';
 import { LegalPage } from './legal';
+import { go, isAppPath, pathToView, usePath, viewToPath } from './routes';
 import { ACCENTS, applyTheme, loadTheme, saveTheme, type ThemeSettings } from './theme';
 import {
   AdminView,
@@ -29,7 +30,10 @@ function Main() {
     document.body.classList.add('wide-sidebar');
     applyTheme(loadTheme());
   }, []);
-  const [view, setView] = useState<View>({ type: 'library' });
+  // The view lives in the URL (/app/album/<id>…), so links and back/forward work.
+  const path = usePath();
+  const view = useMemo(() => pathToView(path), [path]);
+  const setView = useCallback((v: View) => go(viewToPath(v)), []);
   const [query, setQuery] = useState('');
   // Owned here so returning from a detail view keeps the tab you were on.
   const [segment, setSegment] = useState<Segment>('songs');
@@ -245,17 +249,37 @@ function AppearanceModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Gate() {
+const isElectron = navigator.userAgent.includes('Electron');
+
+/** / is the landing page for everyone; /login signs in; /app is the player. */
+function Router() {
   const { ready, user } = useAuth();
-  const [signingIn, setSigningIn] = useState(false);
-  if (!ready) return <div className="empty">Loading…</div>;
-  if (!user) {
-    // The desktop app opens straight to sign-in; the website shows the landing page first.
-    if (signingIn || navigator.userAgent.includes('Electron')) {
-      return <Login onBack={() => setSigningIn(false)} />;
-    }
-    return <Landing onSignIn={() => setSigningIn(true)} />;
-  }
+  const path = usePath();
+  const app = isAppPath(path);
+  // Where this URL should really be, given who's signed in. The desktop app
+  // skips the landing page.
+  const target = !ready
+    ? null
+    : app
+      ? user
+        ? null
+        : '/login'
+      : path === '/login'
+        ? user
+          ? '/app'
+          : null
+        : isElectron
+          ? user
+            ? '/app'
+            : '/login'
+          : null;
+  useEffect(() => {
+    if (target) go(target, { replace: true });
+  }, [target]);
+
+  if (!ready || target) return <div className="empty">Loading…</div>;
+  if (path === '/login') return <Login onBack={isElectron ? undefined : () => go('/')} />;
+  if (!app) return <Landing />;
   return (
     <PlayerProvider>
       <LikesProvider>
@@ -273,7 +297,7 @@ export default function App() {
   if (legal) return <LegalPage doc={legal[1] as 'terms' | 'privacy'} />;
   return (
     <AuthProvider>
-      <Gate />
+      <Router />
     </AuthProvider>
   );
 }

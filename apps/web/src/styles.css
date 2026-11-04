@@ -1524,6 +1524,36 @@ body.electron.vibrancy.panels-tinted .sidebar {
 .landing-signin:hover {
   background: rgba(255, 255, 255, 0.1);
 }
+.landing-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 4px 16px 4px 4px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.04);
+}
+.landing-account:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.landing-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: #000;
+  font-size: 14px;
+  font-weight: 800;
+}
+.landing-username {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* ---- hero ---- */
 .landing-hero {

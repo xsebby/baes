@@ -19,6 +19,7 @@ import { formatDuration, useAuth } from './state';
 import { usePlayer } from './player';
 import { EditTrackModal, TrackRow } from './components';
 import { ShareModal, SharedLinksSection } from './menu';
+import { go } from './routes';
 
 export type View =
   | { type: 'library' }
@@ -1101,7 +1102,10 @@ export function AdminView({ navigate }: { navigate: (v: View) => void }) {
       <SpotifySection />
 
       <div style={{ padding: '30px 8px' }}>
-        <button style={{ color: 'var(--danger)' }} onClick={() => void signOut()}>
+        <button
+          style={{ color: 'var(--danger)' }}
+          onClick={() => void signOut().then(() => go('/'))}
+        >
           Sign out
         </button>
       </div>

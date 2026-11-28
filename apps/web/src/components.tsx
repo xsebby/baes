@@ -1,5 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import type { PlaylistSummary, Track, TrackPatch } from '@baes/core';
+import {
+  activeTuning,
+  TUNINGS,
+  type PlaylistSummary,
+  type Track,
+  type TrackPatch,
+} from '@baes/core';
 import { formatSeconds, formatDuration, useAuth } from './state';
 import { usePlayer } from './player';
 import { ContextMenu, ShareModal, type MenuItem } from './menu';
@@ -258,6 +264,7 @@ export function PlayerBar({ onExpand }: { onExpand?: () => void }) {
 
   if (!current) return null;
   const shown = dragSec ?? positionSec;
+  const tuning = activeTuning(rate, preservePitch);
   const liked = likedIds.has(current.id);
 
   return (
@@ -332,7 +339,9 @@ export function PlayerBar({ onExpand }: { onExpand?: () => void }) {
             title="Speed & pitch"
             onClick={() => setShowSpeed((v) => !v)}
           >
-            {rate.toFixed(2).replace(/0$/, '')}×
+            {tuning && tuning.hz !== 440
+              ? `${tuning.hz} Hz`
+              : `${rate.toFixed(2).replace(/0$/, '')}×`}
           </button>
           {showSpeed && (
             <div className="speed-pop">
@@ -405,6 +414,24 @@ export function PlayerBar({ onExpand }: { onExpand?: () => void }) {
                   >
                     ＋
                   </button>
+                </div>
+              </div>
+              <div className="sp-tuning">
+                <span className="muted small">Tuning</span>
+                <div className="sp-tuning-grid">
+                  {TUNINGS.map((t) => (
+                    <button
+                      key={t.hz}
+                      className={`opt${tuning?.hz === t.hz ? ' active' : ''}`}
+                      onClick={() => {
+                        setPreservePitch(t.hz === 440);
+                        setRate(t.rate);
+                      }}
+                    >
+                      <span className="sp-hz">{t.hz} Hz</span>
+                      <span className="sp-name">{t.name}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>

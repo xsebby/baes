@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { activeTuning, TUNINGS } from '@baes/core';
 import { useAuth } from '../src/auth';
 import { formatSeconds, usePlayer } from '../src/player';
 
@@ -44,6 +45,7 @@ export default function NowPlaying() {
   const [liked, setLiked] = useState(false);
   const [colors, setColors] = useState<string[]>(['#1b1730', '#101b26', '#0b0b0f']);
   const [showSpeed, setShowSpeed] = useState(false);
+  const tuning = activeTuning(rate, keepPitch);
   const pulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -214,7 +216,11 @@ export default function NowPlaying() {
 
       <View style={styles.controls}>
         <Pressable onPress={() => setShowSpeed(true)} hitSlop={12} style={styles.rateBtn}>
-          <Text style={styles.rateText}>{rate.toFixed(2).replace(/0$/, '')}×</Text>
+          <Text style={styles.rateText} numberOfLines={1} adjustsFontSizeToFit>
+            {tuning && tuning.hz !== 440
+              ? `${tuning.hz}Hz`
+              : `${rate.toFixed(2).replace(/0$/, '')}×`}
+          </Text>
         </Pressable>
         <Pressable onPress={previous} hitSlop={12}>
           <Ionicons name="play-skip-back" size={32} color="#fff" />
@@ -320,6 +326,25 @@ export default function NowPlaying() {
                 </Text>
               </Pressable>
             </View>
+            <Text style={[styles.speedLabel, { marginTop: 10 }]}>Tuning</Text>
+            <View style={styles.tuningGrid}>
+              {TUNINGS.map((t) => {
+                const on = tuning?.hz === t.hz;
+                return (
+                  <Pressable
+                    key={t.hz}
+                    style={[styles.tuning, on && styles.presetActive]}
+                    onPress={() => {
+                      setKeepPitch(t.hz === 440);
+                      setRate(t.rate);
+                    }}
+                  >
+                    <Text style={[styles.tuningHz, on && styles.presetTextActive]}>{t.hz} Hz</Text>
+                    <Text style={[styles.tuningName, on && styles.presetTextActive]}>{t.name}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -335,7 +360,7 @@ const styles = StyleSheet.create({
     borderRadius: 170,
     opacity: 0.35,
   },
-  rateBtn: { width: 44, alignItems: 'center' },
+  rateBtn: { width: 52, alignItems: 'center' },
   rateText: { color: '#ddd', fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   speedBackdrop: {
     flex: 1,
@@ -370,6 +395,17 @@ const styles = StyleSheet.create({
   presetActive: { backgroundColor: '#fff' },
   presetText: { color: '#999', fontSize: 13, fontWeight: '600' },
   presetTextActive: { color: '#000' },
+  tuningGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  tuning: {
+    width: '31%',
+    flexGrow: 1,
+    backgroundColor: '#22222a',
+    borderRadius: 14,
+    paddingVertical: 7,
+    alignItems: 'center',
+  },
+  tuningHz: { color: '#ddd', fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  tuningName: { color: '#888', fontSize: 11, marginTop: 1 },
   container: {
     flex: 1,
     backgroundColor: '#0b0b0f',

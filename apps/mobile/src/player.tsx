@@ -11,16 +11,22 @@ import TrackPlayer, {
   AppKilledPlaybackBehavior,
   Capability,
   Event,
+  PitchAlgorithm,
   RepeatMode,
+  State,
   useActiveTrack,
   useIsPlaying,
   useProgress,
   useTrackPlayerEvents,
 } from 'react-native-track-player';
 import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import type { PlayEventInput, Track } from '@baes/core';
 import { useAuth } from './auth';
 import { useDownloads } from './downloads';
+
+const KEY_RATE = 'baes.rate';
+const KEY_KEEP_PITCH = 'baes.keepPitch';
 
 interface PlayerState {
   current: Track | null;
@@ -117,6 +123,24 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Speed and pitch stick around between launches (people who pick 432 Hz
+  // want it on everything).
+  useEffect(() => {
+    void Promise.all([SecureStore.getItemAsync(KEY_RATE), SecureStore.getItemAsync(KEY_KEEP_PITCH)])
+      .then(([r, k]) => {
+        const savedRate = Number(r);
+        if (savedRate >= 0.5 && savedRate <= 1.5) {
+          rateRef.current = savedRate;
+          setRateState(savedRate);
+        }
+        if (k === 'false') {
+          keepPitchRef.current = false;
+          setKeepPitchState(false);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   // Rate resets per item — re-apply whenever the native player advances.
   useTrackPlayerEvents([Event.PlaybackActiveTrackChanged], () => {
     void TrackPlayer.setRate(rateRef.current);
@@ -180,6 +204,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         album: t.albumTitle ?? undefined,
         artwork: t.artUrl ? client!.mediaUrl(t.artUrl) : undefined,
         duration: t.durationMs / 1000,
+        // Linear = pitch follows speed (slowed, tunings); Music keeps pitch.
+        // Set per item, so changing it means reloading the queue.
+        pitchAlgorithm: keepPitchRef.current ? PitchAlgorithm.Music : PitchAlgorithm.Linear,
       };
     },
     [client, localUri],
@@ -250,14 +277,41 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     rateRef.current = r;
     setRateState(r);
     void TrackPlayer.setRate(r);
+    void SecureStore.setItemAsync(KEY_RATE, String(r)).catch(() => {});
   }, []);
 
-  const setKeepPitch = useCallback((b: boolean) => {
-    keepPitchRef.current = b;
-    setKeepPitchState(b);
-    // Re-assert so the change lands on the current item.
-    void TrackPlayer.setRate(rateRef.current);
-  }, []);
+  const setKeepPitch = useCallback(
+    (b: boolean) => {
+      if (keepPitchRef.current === b) return;
+      keepPitchRef.current = b;
+      setKeepPitchState(b);
+      void SecureStore.setItemAsync(KEY_KEEP_PITCH, String(b)).catch(() => {});
+      // The pitch mode is baked into each loaded item: reload the queue
+      // where we are so the change is heard right away.
+      void (async () => {
+        try {
+          const index = await TrackPlayer.getActiveTrackIndex();
+          if (index === undefined || !queueRef.current.length) return;
+          const [{ position }, { playing: wasPlaying }] = await Promise.all([
+            TrackPlayer.getProgress(),
+            TrackPlayer.getPlaybackState().then((st) => ({
+              playing: st.state === State.Playing || st.state === State.Buffering,
+            })),
+          ]);
+          const rnTracks = await Promise.all(
+            queueRef.current.map((t, i) => toRNTrack(t, i === index)),
+          );
+          await TrackPlayer.setQueue(rnTracks);
+          await TrackPlayer.skip(index, position);
+          await TrackPlayer.setRate(rateRef.current);
+          if (wasPlaying) await TrackPlayer.play();
+        } catch {
+          // stays on the old mode until the next track loads
+        }
+      })();
+    },
+    [toRNTrack],
+  );
 
   const toggleShuffle = useCallback(() => {
     shuffleRef.current = !shuffleRef.current;

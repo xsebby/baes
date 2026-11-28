@@ -65,10 +65,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [volume, setVolumeState] = useState(
     () => Number(localStorage.getItem('baes.volume') ?? '1') || 1,
   );
-  const [rate, setRateState] = useState(1);
-  const [preservePitch, setPreservePitchState] = useState(true);
-  const rateRef = useRef(1);
-  const preservePitchRef = useRef(true);
+  // Speed and pitch stick around between visits (people who pick 432 Hz
+  // want it on everything).
+  const [rate, setRateState] = useState(() => {
+    const r = Number(readSetting('baes.rate'));
+    return r >= 0.5 && r <= 1.5 ? r : 1;
+  });
+  const [preservePitch, setPreservePitchState] = useState(
+    () => readSetting('baes.preservePitch') !== 'false',
+  );
+  const rateRef = useRef(rate);
+  const preservePitchRef = useRef(preservePitch);
   const [shuffle, setShuffle] = useState(false);
   const shuffleRef = useRef(false);
   const toggleShuffle = useCallback(() => {
@@ -294,12 +301,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     rateRef.current = r;
     audioRef.current.playbackRate = r;
     setRateState(r);
+    writeSetting('baes.rate', String(r));
   }, []);
 
   const setPreservePitch = useCallback((b: boolean) => {
     preservePitchRef.current = b;
     audioRef.current.preservesPitch = b;
     setPreservePitchState(b);
+    writeSetting('baes.preservePitch', String(b));
   }, []);
 
   const value = useMemo(
@@ -346,4 +355,20 @@ export function usePlayer(): PlayerState {
   const ctx = useContext(PlayerContext);
   if (!ctx) throw new Error('usePlayer outside provider');
   return ctx;
+}
+
+function readSetting(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeSetting(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // storage blocked; the setting just won't survive a reload
+  }
 }

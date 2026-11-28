@@ -1,0 +1,10 @@
+{
+  "name": "baes-audio",
+  "version": "1.0.0",
+  "description": "bæs native audio bits: bass boost tap and AirPlay button",
+  "main": "index.ts",
+  "license": "UNLICENSED",
+  "author": "bæs",
+  "homepage": "https://music.sebby.dev",
+  "private": true
+}

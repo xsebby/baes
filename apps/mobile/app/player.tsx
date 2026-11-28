@@ -18,7 +18,9 @@ import { router, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { activeTuning, TUNINGS } from '@baes/core';
 import { useAuth } from '../src/auth';
-import { formatSeconds, usePlayer } from '../src/player';
+import { LyricsPanel } from '../src/components/LyricsPanel';
+import { AirPlayButton } from '../modules/baes-audio';
+import { BASS_LEVELS, formatSeconds, usePlayer } from '../src/player';
 
 export default function NowPlaying() {
   const { client, user } = useAuth();
@@ -39,7 +41,16 @@ export default function NowPlaying() {
     next,
     previous,
     seekTo,
+    devices,
+    selfId,
+    activeDevice,
+    transferTo,
+    bassBoost,
+    setBassBoost,
   } = usePlayer();
+  const [showLyrics, setShowLyrics] = useState(false);
+  const [showDevices, setShowDevices] = useState(false);
+  const elsewhere = activeDevice && activeDevice.id !== selfId ? activeDevice : null;
   // While dragging, show the drag position instead of live playback position.
   const [dragSec, setDragSec] = useState<number | null>(null);
   const [liked, setLiked] = useState(false);
@@ -159,7 +170,9 @@ export default function NowPlaying() {
         ]}
       />
       <BlurView intensity={85} tint="dark" pointerEvents="none" style={StyleSheet.absoluteFill} />
-      {current.artUrl ? (
+      {showLyrics ? (
+        <LyricsPanel trackId={current.id} positionSec={positionSec} onSeek={seekTo} />
+      ) : current.artUrl ? (
         <Image source={{ uri: client.mediaUrl(current.artUrl) }} style={styles.art} />
       ) : (
         <View style={[styles.art, styles.artPlaceholder]}>
@@ -245,6 +258,65 @@ export default function NowPlaying() {
         </Pressable>
       </View>
 
+      <View style={styles.extras}>
+        <Pressable onPress={() => setShowLyrics((v) => !v)} hitSlop={12} style={styles.extraBtn}>
+          <Ionicons name="mic-outline" size={22} color={showLyrics ? '#8ab4ff' : '#bbb'} />
+        </Pressable>
+        <Pressable onPress={() => setShowDevices(true)} hitSlop={12} style={styles.extraBtn}>
+          <Ionicons name="tv-outline" size={22} color={elsewhere ? '#8ab4ff' : '#bbb'} />
+        </Pressable>
+        {AirPlayButton && !elsewhere && <AirPlayButton style={styles.airplay} />}
+      </View>
+      {elsewhere && <Text style={styles.playingOn}>Playing on {elsewhere.name}</Text>}
+
+      <Modal visible={showDevices} transparent animationType="fade">
+        <Pressable style={styles.speedBackdrop} onPress={() => setShowDevices(false)}>
+          <Pressable style={styles.speedSheet} onPress={() => {}}>
+            <Text style={styles.speedLabel}>Play on</Text>
+            {[...devices]
+              .sort((a, b) => (a.id === selfId ? -1 : b.id === selfId ? 1 : 0))
+              .map((d) => {
+                const on = (activeDevice?.id ?? selfId) === d.id;
+                return (
+                  <Pressable
+                    key={d.id}
+                    style={styles.deviceRow}
+                    onPress={() => {
+                      transferTo(d.id);
+                      setShowDevices(false);
+                    }}
+                  >
+                    <Ionicons
+                      name={
+                        d.kind === 'phone'
+                          ? 'phone-portrait-outline'
+                          : d.kind === 'desktop'
+                            ? 'desktop-outline'
+                            : 'globe-outline'
+                      }
+                      size={22}
+                      color={on ? '#8ab4ff' : '#ccc'}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.deviceName, on && { color: '#8ab4ff' }]}>
+                        {d.id === selfId ? 'This iPhone' : d.name}
+                      </Text>
+                      {d.id !== selfId && d.state?.track && (
+                        <Text style={styles.deviceNow} numberOfLines={1}>
+                          {d.state.playing ? 'Playing' : 'Paused'} · {d.state.track.title}
+                        </Text>
+                      )}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            {devices.length <= 1 && (
+              <Text style={styles.deviceNow}>Open bæs on a computer and it shows up here.</Text>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       <Modal visible={showSpeed} transparent animationType="fade">
         <Pressable style={styles.speedBackdrop} onPress={() => setShowSpeed(false)}>
           <Pressable style={styles.speedSheet} onPress={() => {}}>
@@ -326,6 +398,26 @@ export default function NowPlaying() {
                 </Text>
               </Pressable>
             </View>
+            {!elsewhere && (
+              <>
+                <Text style={[styles.speedLabel, { marginTop: 10 }]}>Bass boost</Text>
+                <View style={styles.presetRow}>
+                  {BASS_LEVELS.map((db, i) => (
+                    <Pressable
+                      key={db}
+                      style={[styles.mode, bassBoost === db && styles.presetActive]}
+                      onPress={() => setBassBoost(db)}
+                    >
+                      <Text
+                        style={[styles.presetText, bassBoost === db && styles.presetTextActive]}
+                      >
+                        {['Off', 'Low', 'Mid', 'High'][i]}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            )}
             <Text style={[styles.speedLabel, { marginTop: 10 }]}>Tuning</Text>
             <View style={styles.tuningGrid}>
               {TUNINGS.map((t) => {
@@ -360,6 +452,13 @@ const styles = StyleSheet.create({
     borderRadius: 170,
     opacity: 0.35,
   },
+  extras: { flexDirection: 'row', gap: 36, alignItems: 'center', marginTop: -8 },
+  extraBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  airplay: { width: 32, height: 32 },
+  playingOn: { color: '#8ab4ff', fontSize: 13, fontWeight: '600', marginTop: -16 },
+  deviceRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
+  deviceName: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  deviceNow: { color: '#888', fontSize: 13, marginTop: 2 },
   rateBtn: { width: 52, alignItems: 'center' },
   rateText: { color: '#ddd', fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   speedBackdrop: {

@@ -9,6 +9,7 @@ import { LibraryScanner } from './library/scanner.js';
 import { LibraryWatcher } from './library/watcher.js';
 import { DuplicateFinder } from './library/duplicates.js';
 import { backfillTags } from './library/tags.js';
+import { connectRoutes } from './routes/connect.js';
 import { duplicateRoutes } from './routes/duplicates.js';
 import { shareRoutes } from './routes/shares.js';
 import authPlugin from './plugins/auth.js';
@@ -90,6 +91,7 @@ export async function buildApp(config: Config) {
   await app.register(playlistRoutes, { db, config });
   await app.register(tracklistRoutes, { db });
   await app.register(streamRoutes, { db, config });
+  await app.register(connectRoutes);
 
   const spotifySync = new SpotifySync(db, config, path.join(config.DATA_DIR, 'art'));
   await app.register(spotifyRoutes, { db, config, sync: spotifySync });

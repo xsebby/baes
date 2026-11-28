@@ -46,8 +46,14 @@ function toActivity(np) {
   const start = Date.now() - (position / rate) * 1000;
   return {
     type: 2, // "Listening to"
+    // Show the song, not "bæs", next to your name in member lists.
+    status_display_type: 2, // 0 = app name, 1 = state, 2 = details
     details: field(np.title),
-    state: field(np.artist || 'Unknown artist'),
+    state: field(
+      [np.artist || 'Unknown artist', Number(np.tuning) > 0 ? `${Number(np.tuning)} Hz` : '']
+        .filter(Boolean)
+        .join(' · '),
+    ),
     timestamps: duration
       ? { start: Math.round(start), end: Math.round(start + (duration / rate) * 1000) }
       : { start: Math.round(start) },

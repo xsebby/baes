@@ -63,3 +63,20 @@ export function NextIcon(props: PlayerIconProps) {
     </IconFrame>
   );
 }
+
+/** A speaker next to a screen: your other devices. */
+export function DevicesIcon(props: PlayerIconProps) {
+  return (
+    <IconFrame {...props}>
+      <rect x="3" y="4" width="11" height="16" rx="2" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="8.5" cy="14" r="2.6" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="8.5" cy="8" r="0.9" fill="currentColor" />
+      <path
+        d="M17.5 7.5a6 6 0 0 1 0 9M20 5a9.5 9.5 0 0 1 0 14"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </IconFrame>
+  );
+}

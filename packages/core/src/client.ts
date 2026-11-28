@@ -1,3 +1,4 @@
+import type { ConnectCommand, DeviceKind, DeviceState } from './connect.js';
 import type {
   AlbumDetail,
   AlbumTracklist,
@@ -389,6 +390,33 @@ export class ApiClient {
     });
     if (!res.ok)
       throw new ApiError(res.status, 'upload_failed', `Cover upload failed (${res.status})`);
+  }
+
+  // ---- Devices (see connect.ts) ----
+
+  /** The device's event stream: server-sent events, read with fetch so it can carry the token. */
+  async connectEvents(
+    device: { id: string; name: string; kind: DeviceKind },
+    signal: AbortSignal,
+  ): Promise<Response> {
+    const headers: Record<string, string> = { accept: 'text/event-stream' };
+    const token = await this.getToken();
+    if (token) headers.authorization = `Bearer ${token}`;
+    const q = new URLSearchParams({ device: device.id, name: device.name, kind: device.kind });
+    const res = await this.fetchImpl(`${this.baseUrl}/api/connect/events?${q}`, {
+      headers,
+      signal,
+    });
+    if (!res.ok || !res.body) throw new ApiError(res.status, 'connect_failed', res.statusText);
+    return res;
+  }
+
+  connectState(device: string, state: Omit<DeviceState, 'at'> | null): Promise<void> {
+    return this.request('POST', '/api/connect/state', { device, state });
+  }
+
+  connectCommand(from: string, target: string, command: ConnectCommand): Promise<void> {
+    return this.request('POST', '/api/connect/command', { from, target, command });
   }
 
   /** Multipart upload (browser): pass a FormData with one or more `file` parts. */

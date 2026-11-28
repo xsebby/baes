@@ -9,7 +9,14 @@ import {
 import { formatSeconds, formatDuration, useAuth } from './state';
 import { usePlayer } from './player';
 import { ContextMenu, ShareModal, type MenuItem } from './menu';
-import { NextIcon, PauseIcon, PlayIcon, PreviousIcon, ShuffleIcon } from './player-icons';
+import {
+  DevicesIcon,
+  NextIcon,
+  PauseIcon,
+  PlayIcon,
+  PreviousIcon,
+  ShuffleIcon,
+} from './player-icons';
 
 // ---- likes ----
 
@@ -257,12 +264,20 @@ export function PlayerBar({ onExpand }: { onExpand?: () => void }) {
     setVolume,
     setRate,
     setPreservePitch,
+    devices,
+    selfId,
+    activeDevice,
+    transferTo,
+    canPickSpeaker,
+    pickSpeaker,
   } = usePlayer();
   const { likedIds, toggleLike } = useLikes();
   const [dragSec, setDragSec] = useState<number | null>(null);
   const [showSpeed, setShowSpeed] = useState(false);
+  const [showDevices, setShowDevices] = useState(false);
 
   if (!current) return null;
+  const elsewhere = activeDevice && activeDevice.id !== selfId ? activeDevice : null;
   const shown = dragSec ?? positionSec;
   const tuning = activeTuning(rate, preservePitch);
   const liked = likedIds.has(current.id);
@@ -280,6 +295,7 @@ export function PlayerBar({ onExpand }: { onExpand?: () => void }) {
             {current.title}
           </div>
           <div className="sub muted small">{current.artistName ?? 'Unknown artist'}</div>
+          {elsewhere && <div className="playing-on">Playing on {elsewhere.name}</div>}
         </div>
         <button
           className={`rowbtn${liked ? ' liked' : ''}`}
@@ -332,6 +348,74 @@ export function PlayerBar({ onExpand }: { onExpand?: () => void }) {
       </div>
 
       <div className="right">
+        <div style={{ position: 'relative' }}>
+          <button
+            className="rowbtn"
+            style={{ visibility: 'visible', color: elsewhere ? 'var(--accent)' : undefined }}
+            title="Devices"
+            aria-label="Devices"
+            onClick={() => setShowDevices((v) => !v)}
+          >
+            <DevicesIcon size={18} />
+          </button>
+          {showDevices && (
+            <div className="devices-pop">
+              <div className="muted small" style={{ marginBottom: 8 }}>
+                Play on
+              </div>
+              {[...devices]
+                .sort((a, b) => (a.id === selfId ? -1 : b.id === selfId ? 1 : 0))
+                .map((d) => {
+                  const on = (activeDevice?.id ?? selfId) === d.id;
+                  return (
+                    <button
+                      key={d.id}
+                      className={`device-row${on ? ' active' : ''}`}
+                      onClick={() => {
+                        transferTo(d.id);
+                        setShowDevices(false);
+                      }}
+                    >
+                      <span className="device-kind">
+                        {d.kind === 'desktop' ? '🖥' : d.kind === 'phone' ? '📱' : '🌐'}
+                      </span>
+                      <span className="device-text">
+                        <span className="device-name">
+                          {d.id === selfId
+                            ? `This ${d.kind === 'desktop' ? 'app' : 'browser'}`
+                            : d.name}
+                        </span>
+                        {d.state?.track && d.id !== selfId && (
+                          <span className="device-now">
+                            {d.state.playing ? 'Playing' : 'Paused'} · {d.state.track.title}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              {devices.length <= 1 && (
+                <div className="muted small" style={{ marginTop: 6, lineHeight: 1.4 }}>
+                  Open bæs on another computer or in the desktop app and it shows up here.
+                </div>
+              )}
+              {canPickSpeaker && !elsewhere && (
+                <button
+                  className="device-row"
+                  onClick={() => {
+                    pickSpeaker();
+                    setShowDevices(false);
+                  }}
+                >
+                  <span className="device-kind">🔈</span>
+                  <span className="device-text">
+                    <span className="device-name">AirPlay or Cast speaker…</span>
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         <div style={{ position: 'relative' }}>
           <button
             className="rowbtn"

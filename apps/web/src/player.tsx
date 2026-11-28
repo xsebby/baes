@@ -7,8 +7,16 @@ import {
   useRef,
   useState,
 } from 'react';
-import { withWidth, type Track } from '@baes/core';
+import {
+  activeTuning,
+  devicePosition,
+  withWidth,
+  type ConnectCommand,
+  type ConnectDevice,
+  type Track,
+} from '@baes/core';
 import { useAuth } from './state';
+import { thisDevice, useConnect } from './connect';
 
 interface PlayerState {
   current: Track | null;
@@ -31,6 +39,26 @@ interface PlayerState {
   setPreservePitch: (b: boolean) => void;
   /** 0..1 smoothed audio energy for reactive visuals; 0 when unavailable. */
   getLevel: () => number;
+  /** Your other open players (desktop app, other browsers), and this one. */
+  devices: ConnectDevice[];
+  selfId: string;
+  /** The device the controls drive: this one, or another you're controlling. */
+  activeDevice: ConnectDevice | null;
+  transferTo: (deviceId: string) => void;
+  /** AirPlay / Cast picker, where the browser has one. */
+  canPickSpeaker: boolean;
+  pickSpeaker: () => void;
+}
+
+const MAX_SENT_QUEUE = 500;
+
+/** At most MAX_SENT_QUEUE tracks around `track`, for handing a queue to another device. */
+function queueAround(queue: Track[], track: Track) {
+  const q = queue.some((t) => t.id === track.id) ? queue : [track];
+  const at = q.findIndex((t) => t.id === track.id);
+  const start = Math.max(0, Math.min(at - 50, q.length - MAX_SENT_QUEUE));
+  const slice = q.slice(start, start + MAX_SENT_QUEUE);
+  return { queue: slice, index: at - start };
 }
 
 const PlayerContext = createContext<PlayerState | null>(null);
@@ -45,6 +73,8 @@ interface NowPlaying {
   positionSec: number;
   durationSec: number;
   rate: number;
+  /** Tuning in Hz when one is on (not 440), e.g. 432. */
+  tuning: number | null;
 }
 
 declare global {
@@ -125,7 +155,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   queueRef.current = queue;
 
   const playTrack = useCallback(
-    (track: Track, newQueue?: Track[]) => {
+    (track: Track, newQueue?: Track[], startSec = 0) => {
       const audio = audioRef.current;
       setCurrent(track);
       if (newQueue) setQueue(newQueue);
@@ -137,6 +167,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           // fall back to the embedded URL
         }
         audio.src = client.mediaUrl(path);
+        if (startSec > 0) {
+          audio.addEventListener(
+            'loadedmetadata',
+            () => {
+              audio.currentTime = startSec;
+            },
+            { once: true },
+          );
+        }
         audio.play().catch(() => {});
         if ('mediaSession' in navigator) {
           navigator.mediaSession.metadata = new MediaMetadata({
@@ -213,61 +252,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skipTo, ensureAnalyser]);
 
-  // Desktop app only: Discord shows what's playing, cleared while paused.
-  const artLinks = useRef(new Map<string, { url: string; expiresAt: number }>());
-  useEffect(() => {
-    const desktop = window.baesDesktop;
-    if (!desktop) return;
-    const audio = audioRef.current;
-    let art: string | null = null;
-    let cancelled = false;
-    const report = () =>
-      desktop.setNowPlaying(
-        current && !audio.paused
-          ? {
-              title: current.title,
-              artist: current.artistName,
-              album: current.albumTitle,
-              artUrl: art,
-              positionSec: audio.currentTime,
-              durationSec: audio.duration || current.durationMs / 1000,
-              rate: audio.playbackRate,
-            }
-          : null,
-      );
-    report();
-    // Discord fetches the cover itself, so it needs a fresh absolute link
-    // (library art URLs expire after a day or two).
-    const albumId = current?.artUrl ? current.albumId : null;
-    if (albumId) {
-      const cached = artLinks.current.get(albumId);
-      if (cached && cached.expiresAt > Date.now() + 60 * 60 * 1000) {
-        art = withWidth(cached.url, 640);
-        report();
-      } else {
-        client
-          .artLink(albumId)
-          .then(({ url, expiresAt }) => {
-            artLinks.current.set(albumId, { url, expiresAt: Date.parse(expiresAt) });
-            if (cancelled) return;
-            art = withWidth(url, 640);
-            report();
-          })
-          .catch(() => {});
-      }
-    }
-    // Seeks and speed changes move the end time Discord counts down to.
-    audio.addEventListener('seeked', report);
-    audio.addEventListener('ratechange', report);
-    audio.addEventListener('durationchange', report);
-    return () => {
-      cancelled = true;
-      audio.removeEventListener('seeked', report);
-      audio.removeEventListener('ratechange', report);
-      audio.removeEventListener('durationchange', report);
-    };
-  }, [client, current, playing]);
-
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
     const ms = navigator.mediaSession;
@@ -311,27 +295,263 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     writeSetting('baes.preservePitch', String(b));
   }, []);
 
-  const value = useMemo(
+  // ---- Devices: see and control your other players (like Spotify Connect) ----
+  const self = useMemo(() => thisDevice(), []);
+  /** null = automatic (follow another device that's playing while this one is idle). */
+  const [target, setTarget] = useState<string | null>(null);
+  const handOffRef = useRef<(to: string) => void>(() => {});
+
+  const onCommand = useCallback(
+    (cmd: ConnectCommand) => {
+      const audio = audioRef.current;
+      switch (cmd.type) {
+        case 'play': {
+          const t = cmd.queue[cmd.index];
+          if (!t) return;
+          if (cmd.preservePitch !== undefined) setPreservePitch(cmd.preservePitch);
+          if (cmd.rate) setRate(cmd.rate);
+          setTarget(null);
+          playTrack(t, cmd.queue, cmd.positionSec);
+          return;
+        }
+        case 'pause':
+          audio.pause();
+          return;
+        case 'resume':
+          audio.play().catch(() => {});
+          return;
+        case 'next':
+          skipTo(1);
+          return;
+        case 'previous':
+          skipTo(-1);
+          return;
+        case 'seek':
+          audio.currentTime = cmd.positionSec;
+          return;
+        case 'rate':
+          setPreservePitch(cmd.preservePitch);
+          setRate(cmd.rate);
+          return;
+        case 'transfer':
+          handOffRef.current(cmd.to);
+          return;
+      }
+    },
+    [playTrack, skipTo, setRate, setPreservePitch],
+  );
+  const { devices, offsetMs, report, command } = useConnect(client, self, onCommand);
+
+  // Tell the other devices what this one is doing.
+  useEffect(() => {
+    const audio = audioRef.current;
+    const send = () =>
+      report(
+        current
+          ? {
+              track: current,
+              playing: !audio.paused,
+              positionSec: audio.currentTime || 0,
+              durationSec: audio.duration || current.durationMs / 1000,
+              rate: audio.playbackRate,
+              preservePitch: preservePitchRef.current,
+            }
+          : null,
+      );
+    send();
+    const events = ['play', 'pause', 'seeked', 'ratechange', 'loadedmetadata'];
+    for (const e of events) audio.addEventListener(e, send);
+    // Small drift corrections while playing.
+    const timer = setInterval(() => {
+      if (!audio.paused) send();
+    }, 30_000);
+    return () => {
+      for (const e of events) audio.removeEventListener(e, send);
+      clearInterval(timer);
+    };
+  }, [current, preservePitch, report]);
+
+  const others = devices.filter((d) => d.id !== self.id);
+  const followed =
+    target && target !== self.id
+      ? (others.find((d) => d.id === target) ?? null)
+      : target === null && !current
+        ? (others.find((d) => d.state?.playing) ?? others.find((d) => d.state?.track) ?? null)
+        : null;
+  const remote = followed?.state ?? null;
+
+  // The device we were controlling went away: back to automatic.
+  useEffect(() => {
+    if (target && target !== self.id && devices.length && !devices.some((d) => d.id === target)) {
+      setTarget(null);
+    }
+  }, [devices, target, self.id]);
+
+  // Remote position moves on its own; re-render twice a second while it plays.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!remote?.playing) return;
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [remote?.playing]);
+
+  // Picking a tuning sets pitch mode and speed back to back; send them to
+  // the other device as one command so they can't arrive out of order.
+  const pendingRate = useRef<{ id: string; rate: number; pp: boolean } | null>(null);
+  const sendRate = useCallback(
+    (id: string, change: { rate?: number; pp?: boolean }) => {
+      const base = pendingRate.current ?? {
+        id,
+        rate: remote?.rate ?? 1,
+        pp: remote?.preservePitch ?? true,
+      };
+      const first = !pendingRate.current;
+      pendingRate.current = { ...base, ...change, id };
+      if (!first) return;
+      queueMicrotask(() => {
+        const p = pendingRate.current!;
+        pendingRate.current = null;
+        void command(p.id, { type: 'rate', rate: p.rate, preservePitch: p.pp });
+      });
+    },
+    [command, remote?.rate, remote?.preservePitch],
+  );
+
+  /** This device is the source: give its queue and spot to `to`, then stop here. */
+  const handOff = useCallback(
+    (to: string) => {
+      if (to === self.id) return;
+      const audio = audioRef.current;
+      const cur = currentRef.current;
+      if (cur) {
+        const { queue: q, index } = queueAround(queueRef.current, cur);
+        void command(to, {
+          type: 'play',
+          queue: q,
+          index,
+          positionSec: audio.currentTime || 0,
+          rate: rateRef.current,
+          preservePitch: preservePitchRef.current,
+        });
+        audio.pause();
+      }
+      setTarget(to);
+    },
+    [command, self.id],
+  );
+  handOffRef.current = handOff;
+
+  const transferTo = useCallback(
+    (to: string) => {
+      if (followed) {
+        if (to !== followed.id) void command(followed.id, { type: 'transfer', to });
+        setTarget(to);
+        return;
+      }
+      if (to === self.id) setTarget(self.id);
+      else handOff(to);
+    },
+    [followed, command, handOff, self.id],
+  );
+
+  // AirPlay (Safari) or Cast (Chrome) from the page; the desktop app uses
+  // whatever output macOS is set to.
+  const proto = HTMLMediaElement.prototype as unknown as Record<string, unknown>;
+  const canPickSpeaker =
+    !window.baesDesktop && ('webkitShowPlaybackTargetPicker' in proto || 'remote' in proto);
+  const pickSpeaker = useCallback(() => {
+    const audio = audioRef.current as HTMLAudioElement & {
+      webkitShowPlaybackTargetPicker?: () => void;
+      remote?: { prompt: () => Promise<void> };
+    };
+    if (audio.webkitShowPlaybackTargetPicker) audio.webkitShowPlaybackTargetPicker();
+    else audio.remote?.prompt().catch(() => {});
+  }, []);
+  useEffect(() => {
+    audioRef.current.setAttribute('x-webkit-airplay', 'allow');
+  }, []);
+
+  // ---- Discord (desktop app only): whatever this account is playing, here
+  // or on another device; cleared while nothing plays. ----
+  const artLinks = useRef(new Map<string, { url: string; expiresAt: number }>());
+  const elsewhere = !playing
+    ? (others.find((d) => d.state?.playing && d.state.track)?.state ?? null)
+    : null;
+  useEffect(() => {
+    const desktop = window.baesDesktop;
+    if (!desktop) return;
+    const audio = audioRef.current;
+    const track = elsewhere ? elsewhere.track : current && !audio.paused ? current : null;
+    let art: string | null = null;
+    let cancelled = false;
+    const report = () => {
+      if (!track) return desktop.setNowPlaying(null);
+      const r = elsewhere ? elsewhere.rate : audio.playbackRate;
+      const pp = elsewhere ? elsewhere.preservePitch : preservePitchRef.current;
+      const tuning = activeTuning(r, pp);
+      desktop.setNowPlaying({
+        title: track.title,
+        artist: track.artistName,
+        album: track.albumTitle,
+        artUrl: art,
+        positionSec: elsewhere
+          ? devicePosition(elsewhere, Date.now() + offsetMs)
+          : audio.currentTime,
+        durationSec: elsewhere ? elsewhere.durationSec : audio.duration || track.durationMs / 1000,
+        rate: r,
+        tuning: tuning && tuning.hz !== 440 ? tuning.hz : null,
+      });
+    };
+    report();
+    // Discord fetches the cover itself, so it needs a fresh absolute link
+    // (library art URLs expire after a day or two).
+    const albumId = track?.artUrl ? track.albumId : null;
+    if (albumId) {
+      const cached = artLinks.current.get(albumId);
+      if (cached && cached.expiresAt > Date.now() + 60 * 60 * 1000) {
+        art = withWidth(cached.url, 640);
+        report();
+      } else {
+        client
+          .artLink(albumId)
+          .then(({ url, expiresAt }) => {
+            artLinks.current.set(albumId, { url, expiresAt: Date.parse(expiresAt) });
+            if (cancelled) return;
+            art = withWidth(url, 640);
+            report();
+          })
+          .catch(() => {});
+      }
+    }
+    if (elsewhere) return () => void (cancelled = true);
+    // Seeks and speed changes move the end time Discord counts down to.
+    audio.addEventListener('seeked', report);
+    audio.addEventListener('ratechange', report);
+    audio.addEventListener('durationchange', report);
+    return () => {
+      cancelled = true;
+      audio.removeEventListener('seeked', report);
+      audio.removeEventListener('ratechange', report);
+      audio.removeEventListener('durationchange', report);
+    };
+  }, [client, current, playing, preservePitch, elsewhere, offsetMs]);
+
+  const local = useMemo(
     () => ({
       current,
       queue,
       playing,
       positionSec,
       durationSec,
-      volume,
       rate,
       preservePitch,
-      shuffle,
-      toggleShuffle,
       playTrack,
       toggle,
       next: () => skipTo(1),
       previous: () => skipTo(-1),
       seekTo,
-      setVolume,
       setRate,
       setPreservePitch,
-      getLevel,
     }),
     [
       current,
@@ -339,12 +559,73 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       playing,
       positionSec,
       durationSec,
-      volume,
+      rate,
+      preservePitch,
       playTrack,
       toggle,
       skipTo,
       seekTo,
+      setRate,
+      setPreservePitch,
+    ],
+  );
+
+  const controls = useMemo(() => {
+    if (!followed) return local;
+    const id = followed.id;
+    const st = followed.state;
+    return {
+      current: st?.track ?? null,
+      queue: [] as Track[],
+      playing: st?.playing ?? false,
+      positionSec: st ? devicePosition(st, now + offsetMs) : 0,
+      durationSec: st?.durationSec ?? 0,
+      rate: st?.rate ?? 1,
+      preservePitch: st?.preservePitch ?? true,
+      playTrack: (track: Track, newQueue?: Track[]) => {
+        const around = queueAround(newQueue ?? [track], track);
+        void command(id, { type: 'play', ...around, positionSec: 0 });
+      },
+      toggle: () => void command(id, { type: st?.playing ? 'pause' : 'resume' }),
+      next: () => void command(id, { type: 'next' }),
+      previous: () => void command(id, { type: 'previous' }),
+      seekTo: (sec: number) => void command(id, { type: 'seek', positionSec: sec }),
+      setRate: (r: number) => sendRate(id, { rate: r }),
+      setPreservePitch: (b: boolean) => sendRate(id, { pp: b }),
+    };
+  }, [followed, local, now, offsetMs, command, sendRate]);
+
+  const activeDevice = followed ?? devices.find((d) => d.id === self.id) ?? null;
+
+  const value = useMemo(
+    () => ({
+      ...controls,
+      volume,
+      shuffle,
+      toggleShuffle,
       setVolume,
+      getLevel: followed ? () => 0 : getLevel,
+      devices,
+      selfId: self.id,
+      activeDevice,
+      transferTo,
+      canPickSpeaker,
+      pickSpeaker,
+    }),
+    [
+      controls,
+      volume,
+      shuffle,
+      toggleShuffle,
+      setVolume,
+      followed,
+      getLevel,
+      devices,
+      self.id,
+      activeDevice,
+      transferTo,
+      canPickSpeaker,
+      pickSpeaker,
     ],
   );
 

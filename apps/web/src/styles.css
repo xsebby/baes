@@ -1366,6 +1366,10 @@ body.electron.wide-sidebar .topbar {
 .speed-pop {
   max-height: calc(100vh - 140px);
   overflow-y: auto;
+  /* Solid, not var(--panel-2): with clear panels that's 12% white, and the
+     player bar's own blur stops a blur here from working, so covers and
+     icons behind it showed straight through. */
+  background: #1c1c23;
 }
 .sp-tuning {
   margin-top: 12px;
@@ -2683,4 +2687,67 @@ body.electron.vibrancy.panels-tinted .sidebar {
   .player-right {
     display: none;
   }
+}
+
+/* ==== devices ==== */
+.playing-on {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.devices-pop {
+  position: absolute;
+  bottom: 42px;
+  right: 0;
+  width: 270px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #1c1c23;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  z-index: 40;
+  animation: pop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+.device-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  cursor: pointer;
+}
+.device-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.device-row.active .device-name {
+  color: var(--accent);
+}
+.device-kind {
+  font-size: 18px;
+  width: 24px;
+  text-align: center;
+}
+.device-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.device-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.device-now {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

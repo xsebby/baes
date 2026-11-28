@@ -1,0 +1,54 @@
+name: Windows app
+
+# Builds the Windows installer (apps/desktop-win, Tauri/Rust) and publishes it
+# at a fixed link: releases/download/desktop-windows/baes-windows-setup.exe
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/desktop-win/**
+      - .github/workflows/desktop-windows.yml
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-windows
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop-win/src-tauri
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build installer
+        working-directory: apps/desktop-win
+        run: npx -y @tauri-apps/cli@2 build
+      - name: Name the installer
+        shell: bash
+        run: cp apps/desktop-win/src-tauri/target/release/bundle/nsis/*-setup.exe baes-windows-setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baes-windows-setup
+          path: baes-windows-setup.exe
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-windows
+          name: bæs for Windows
+          body: |
+            Download **baes-windows-setup.exe** and run it. Windows may say it
+            protected your PC (the app isn't code-signed): click "More info",
+            then "Run anyway".
+
+            Built from ${{ github.sha }}.
+          files: baes-windows-setup.exe
+          make_latest: true

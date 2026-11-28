@@ -250,6 +250,8 @@ function AppearanceModal({ onClose }: { onClose: () => void }) {
 }
 
 const isElectron = navigator.userAgent.includes('Electron');
+/** The Mac app (Electron) or the Windows app (Tauri), which injects baesDesktop. */
+const isDesktopApp = isElectron || !!window.baesDesktop;
 
 /** / is the landing page for everyone; /login signs in; /app is the player. */
 function Router() {
@@ -268,7 +270,7 @@ function Router() {
         ? user
           ? '/app'
           : null
-        : isElectron
+        : isDesktopApp
           ? user
             ? '/app'
             : '/login'
@@ -278,7 +280,7 @@ function Router() {
   }, [target]);
 
   if (!ready || target) return <div className="empty">Loading…</div>;
-  if (path === '/login') return <Login onBack={isElectron ? undefined : () => go('/')} />;
+  if (path === '/login') return <Login onBack={isDesktopApp ? undefined : () => go('/')} />;
   if (!app) return <Landing />;
   return (
     <PlayerProvider>

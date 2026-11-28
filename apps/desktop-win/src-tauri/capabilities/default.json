@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The bæs page may report what's playing (for Discord) and nothing else.",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://music.sebby.dev/*", "http://localhost:*/*"]
+  },
+  "permissions": ["core:default", "allow-now-playing"]
+}

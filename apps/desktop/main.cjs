@@ -38,6 +38,14 @@ const field = (s) => {
   return t.length >= 2 ? t : `${t}\u200b`.padEnd(2, '\u200b');
 };
 
+/** The card's third line: album, plus the tuning when one is on. */
+function thirdLine(np) {
+  const parts = [np.album, Number(np.tuning) > 0 ? `${Number(np.tuning)} Hz` : null].filter(
+    Boolean,
+  );
+  return parts.length ? field(parts.join(' · ')) : undefined;
+}
+
 function toActivity(np) {
   if (!np || typeof np.title !== 'string') return null;
   const rate = Number(np.rate) > 0 ? Number(np.rate) : 1;
@@ -48,17 +56,16 @@ function toActivity(np) {
     type: 2, // "Listening to"
     // Show the song, not "bæs", next to your name in member lists.
     status_display_type: 2, // 0 = app name, 1 = state, 2 = details
-    // The line under your name: "808 - Lil Uzi Vert".
-    details: field(np.artist ? `${np.title} - ${np.artist}` : np.title),
-    // Second line only when tuned ("432 Hz"); the album is the third line.
-    state: Number(np.tuning) > 0 ? field(`${Number(np.tuning)} Hz`) : undefined,
+    // Card: title / artist / album · tuning.
+    details: field(np.title),
+    state: field(np.artist || 'Unknown artist'),
     timestamps: duration
       ? { start: Math.round(start), end: Math.round(start + (duration / rate) * 1000) }
       : { start: Math.round(start) },
     // Discord fetches https images itself; without a cover it shows the app icon.
     assets:
       typeof np.artUrl === 'string' && np.artUrl.startsWith('https://')
-        ? { large_image: np.artUrl, large_text: np.album ? field(np.album) : undefined }
+        ? { large_image: np.artUrl, large_text: thirdLine(np) }
         : undefined,
     instance: false,
   };

@@ -105,13 +105,15 @@ fn now_ms() -> f64 {
 pub fn to_activity(np: &NowPlaying) -> Value {
     let rate = if np.rate > 0.0 { np.rate } else { 1.0 };
     let start = now_ms() - (np.position_sec.max(0.0) / rate) * 1000.0;
-    let artist = np.artist.as_deref().filter(|a| !a.is_empty());
-    let album = np.album.as_deref().filter(|a| !a.is_empty());
-    // The line under your name: "808 - Lil Uzi Vert".
-    let details = match artist {
-        Some(a) => format!("{} - {a}", np.title),
-        None => np.title.clone(),
-    };
+    let artist = np.artist.as_deref().filter(|a| !a.is_empty()).unwrap_or("Unknown artist");
+    // The card's third line: album, plus the tuning when one is on.
+    let third: Vec<String> = np
+        .album
+        .clone()
+        .filter(|a| !a.is_empty())
+        .into_iter()
+        .chain(np.tuning.filter(|hz| *hz > 0.0).map(|hz| format!("{hz} Hz")))
+        .collect();
     let timestamps = if np.duration_sec > 0.0 {
         json!({ "start": start.round() as i64, "end": (start + np.duration_sec / rate * 1000.0).round() as i64 })
     } else {
@@ -121,19 +123,16 @@ pub fn to_activity(np: &NowPlaying) -> Value {
         "type": 2, // "Listening to"
         // Show the song, not "bæs", next to your name in member lists.
         "status_display_type": 2, // 0 = app name, 1 = state, 2 = details
-        "details": field(&details),
+        "details": field(&np.title),
+        "state": field(artist),
         "timestamps": timestamps,
         "instance": false,
     });
     // Discord fetches https images itself; without a cover it shows the app icon.
-    // Second line only when tuned ("432 Hz"); the album is the third line.
-    if let Some(hz) = np.tuning.filter(|hz| *hz > 0.0) {
-        activity["state"] = json!(field(&format!("{hz} Hz")));
-    }
     if let Some(art) = np.art_url.as_deref().filter(|u| u.starts_with("https://")) {
         activity["assets"] = json!({ "large_image": art });
-        if let Some(a) = album {
-            activity["assets"]["large_text"] = json!(field(a));
+        if !third.is_empty() {
+            activity["assets"]["large_text"] = json!(field(&third.join(" · ")));
         }
     }
     activity

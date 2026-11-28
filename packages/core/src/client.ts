@@ -1,4 +1,5 @@
 import type { ConnectCommand, DeviceKind, DeviceState } from './connect.js';
+import type { Lyrics } from './lyrics.js';
 import type {
   AlbumDetail,
   AlbumTracklist,
@@ -390,6 +391,16 @@ export class ApiClient {
     });
     if (!res.ok)
       throw new ApiError(res.status, 'upload_failed', `Cover upload failed (${res.status})`);
+  }
+
+  /** Lyrics (looked up on first open). */
+  lyrics(trackId: string): Promise<Lyrics> {
+    return this.request('GET', `/api/tracks/${trackId}/lyrics`);
+  }
+
+  /** Owner: paste lyrics (LRC timestamps make them synced); empty text = look up again. */
+  setLyrics(trackId: string, text: string): Promise<Lyrics | undefined> {
+    return this.request('PUT', `/api/tracks/${trackId}/lyrics`, { text });
   }
 
   // ---- Devices (see connect.ts) ----

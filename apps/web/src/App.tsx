@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './state';
 import { PlayerProvider } from './player';
 import { AddToPlaylistModal, LikesProvider, PlayerBar } from './components';
 import { FullscreenPlayer } from './Fullscreen';
+import { LyricsView } from './lyrics';
 import { Landing, SharePage } from './public';
 import { LegalPage } from './legal';
 import { go, isAppPath, pathToView, usePath, viewToPath } from './routes';
@@ -34,6 +35,8 @@ function Main() {
   // The view lives in the URL (/app/album/<id>…), so links and back/forward work.
   const path = usePath();
   const view = useMemo(() => pathToView(path), [path]);
+  // Going somewhere closes the lyrics.
+  useEffect(() => setLyricsOpen(false), [path]);
   const setView = useCallback((v: View) => go(viewToPath(v)), []);
   const [query, setQuery] = useState('');
   // Owned here so returning from a detail view keeps the tab you were on.
@@ -41,6 +44,7 @@ function Main() {
   const [modalTrack, setModalTrack] = useState<Track | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [showAppearance, setShowAppearance] = useState(false);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
 
   const refreshSidebar = useCallback(() => {
     client
@@ -146,16 +150,21 @@ function Main() {
           )}
         </div>
 
-        {view.type === 'library' && (
+        {lyricsOpen && <LyricsView onClose={() => setLyricsOpen(false)} />}
+        {!lyricsOpen && view.type === 'library' && (
           <LibraryView {...common} query={query} segment={segment} setSegment={setSegment} />
         )}
-        {view.type === 'album' && <AlbumView {...common} id={view.id} />}
-        {view.type === 'artist' && <ArtistView {...common} id={view.id} />}
-        {view.type === 'playlist' && <PlaylistView {...common} id={view.id} />}
-        {view.type === 'liked' && <LikedView {...common} />}
-        {view.type === 'admin' && <AdminView navigate={setView} />}
+        {!lyricsOpen && view.type === 'album' && <AlbumView {...common} id={view.id} />}
+        {!lyricsOpen && view.type === 'artist' && <ArtistView {...common} id={view.id} />}
+        {!lyricsOpen && view.type === 'playlist' && <PlaylistView {...common} id={view.id} />}
+        {!lyricsOpen && view.type === 'liked' && <LikedView {...common} />}
+        {!lyricsOpen && view.type === 'admin' && <AdminView navigate={setView} />}
 
-        <PlayerBar onExpand={() => setFullscreen(true)} />
+        <PlayerBar
+          onExpand={() => setFullscreen(true)}
+          onLyrics={() => setLyricsOpen((v) => !v)}
+          lyricsOpen={lyricsOpen}
+        />
       </div>
       {fullscreen && <FullscreenPlayer onClose={() => setFullscreen(false)} />}
       {showAppearance && <AppearanceModal onClose={() => setShowAppearance(false)} />}

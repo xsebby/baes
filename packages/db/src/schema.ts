@@ -410,3 +410,21 @@ export const shares = pgTable(
   },
   (t) => [uniqueIndex('shares_token_idx').on(t.token)],
 );
+
+/**
+ * Lyrics per track: looked up on LRCLIB the first time someone opens them,
+ * or pasted by the owner. `synced` is LRC ("[mm:ss.xx] line"), `plain` is
+ * unsynced text. A row with neither means "looked, found nothing" (retried
+ * after a while).
+ */
+export const lyricsSource = pgEnum('lyrics_source', ['lrclib', 'manual', 'none']);
+
+export const lyrics = pgTable('lyrics', {
+  trackId: uuid('track_id')
+    .primaryKey()
+    .references(() => tracks.id, { onDelete: 'cascade' }),
+  synced: text('synced'),
+  plain: text('plain'),
+  source: lyricsSource('source').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

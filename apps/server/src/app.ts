@@ -10,6 +10,7 @@ import { LibraryWatcher } from './library/watcher.js';
 import { DuplicateFinder } from './library/duplicates.js';
 import { backfillTags } from './library/tags.js';
 import { connectRoutes } from './routes/connect.js';
+import { lyricsRoutes } from './routes/lyrics.js';
 import { duplicateRoutes } from './routes/duplicates.js';
 import { shareRoutes } from './routes/shares.js';
 import authPlugin from './plugins/auth.js';
@@ -92,6 +93,11 @@ export async function buildApp(config: Config) {
   await app.register(tracklistRoutes, { db });
   await app.register(streamRoutes, { db, config });
   await app.register(connectRoutes);
+  // Tests never reach out to LRCLIB.
+  await app.register(lyricsRoutes, {
+    db,
+    lookup: config.NODE_ENV === 'test' ? async () => null : undefined,
+  });
 
   const spotifySync = new SpotifySync(db, config, path.join(config.DATA_DIR, 'art'));
   await app.register(spotifyRoutes, { db, config, sync: spotifySync });

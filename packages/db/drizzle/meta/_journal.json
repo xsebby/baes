@@ -43,6 +43,13 @@
       "when": 1793251306938,
       "tag": "0005_pale_skreet",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795851607122,
+      "tag": "0006_steep_proteus",
+      "breakpoints": true
     }
   ]
 }

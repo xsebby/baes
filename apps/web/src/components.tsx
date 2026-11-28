@@ -11,6 +11,7 @@ import { usePlayer } from './player';
 import { ContextMenu, ShareModal, type MenuItem } from './menu';
 import {
   DevicesIcon,
+  LyricsIcon,
   NextIcon,
   PauseIcon,
   PlayIcon,
@@ -245,7 +246,15 @@ export function AddToPlaylistModal({ track, onClose }: { track: Track; onClose: 
 
 // ---- bottom player bar ----
 
-export function PlayerBar({ onExpand }: { onExpand?: () => void }) {
+export function PlayerBar({
+  onExpand,
+  onLyrics,
+  lyricsOpen = false,
+}: {
+  onExpand?: () => void;
+  onLyrics?: () => void;
+  lyricsOpen?: boolean;
+}) {
   const { client } = useAuth();
   const {
     current,
@@ -350,6 +359,18 @@ export function PlayerBar({ onExpand }: { onExpand?: () => void }) {
       </div>
 
       <div className="right">
+        {onLyrics && (
+          <button
+            className="rowbtn"
+            style={{ visibility: 'visible', color: lyricsOpen ? 'var(--accent)' : undefined }}
+            title="Lyrics"
+            aria-label="Lyrics"
+            aria-pressed={lyricsOpen}
+            onClick={onLyrics}
+          >
+            <LyricsIcon size={18} />
+          </button>
+        )}
         <div style={{ position: 'relative' }}>
           <button
             className="rowbtn"

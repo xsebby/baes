@@ -2883,3 +2883,170 @@ body.electron.vibrancy.panels-tinted .sidebar {
   height: 100%;
   display: block;
 }
+
+/* ==== lyrics ==== */
+.lyrics-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(
+      ellipse at 20% 0%,
+      color-mix(in srgb, var(--accent) 22%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      ellipse at 90% 100%,
+      color-mix(in srgb, var(--accent) 12%, transparent),
+      transparent 55%
+    );
+}
+.lyrics-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 28px 6px;
+}
+.lyrics-song {
+  flex: 1;
+  min-width: 0;
+}
+.lyrics-title {
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lyrics-head .opt {
+  cursor: pointer;
+}
+.lyrics-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lyrics-lines {
+  flex: 1;
+  overflow-y: auto;
+  padding: 30vh 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+}
+.lyric {
+  text-align: left;
+  font-size: clamp(22px, 3.2vw, 34px);
+  font-weight: 800;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  padding: 4px 0;
+  transition:
+    color 0.25s ease,
+    transform 0.25s ease;
+  transform-origin: left center;
+}
+.lyric:hover {
+  color: rgba(255, 255, 255, 0.6);
+}
+.lyric.past {
+  color: rgba(255, 255, 255, 0.45);
+}
+.lyric.now {
+  color: #fff;
+  transform: scale(1.03);
+}
+.lyrics-plain {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 28px 40px;
+}
+.lyrics-plain p {
+  font-size: clamp(18px, 2.4vw, 26px);
+  font-weight: 700;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.85);
+}
+.lyrics-empty {
+  margin: auto;
+  color: var(--muted);
+  font-size: 15px;
+  text-align: center;
+  padding: 0 28px;
+}
+.lyrics-credit {
+  padding: 6px 28px 12px;
+}
+.lyrics-edit,
+.lyrics-sync {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 28px 18px;
+}
+.lyrics-edit textarea {
+  flex: 1;
+  min-height: 200px;
+  resize: none;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 14px;
+  color: var(--text);
+  font:
+    14px/1.6 ui-monospace,
+    'SF Mono',
+    Menlo,
+    Consolas,
+    monospace;
+  outline: none;
+}
+.lyrics-edit textarea:focus {
+  border-color: var(--accent);
+}
+.lyrics-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.lyrics-actions .opt {
+  cursor: pointer;
+}
+.lyrics-actions .opt:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.lyrics-lines.tap {
+  padding: 8vh 0;
+  gap: 2px;
+}
+.tap-line {
+  font-size: 18px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.3);
+  padding: 3px 0;
+}
+.tap-line.past {
+  color: rgba(255, 255, 255, 0.6);
+}
+.tap-line.now {
+  color: var(--accent);
+}
+.tap-time {
+  display: inline-block;
+  width: 78px;
+  font:
+    600 12px ui-monospace,
+    'SF Mono',
+    Menlo,
+    Consolas,
+    monospace;
+  color: var(--muted);
+}

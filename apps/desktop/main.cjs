@@ -50,22 +50,15 @@ function toActivity(np) {
     status_display_type: 2, // 0 = app name, 1 = state, 2 = details
     // The line under your name: "808 - Lil Uzi Vert".
     details: field(np.artist ? `${np.title} - ${np.artist}` : np.title),
-    // The card's second line: album (or artist), plus the tuning if one is on.
-    state: field(
-      [
-        np.album || np.artist || 'Unknown artist',
-        Number(np.tuning) > 0 ? `${Number(np.tuning)} Hz` : '',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-    ),
+    // Second line only when tuned ("432 Hz"); the album is the third line.
+    state: Number(np.tuning) > 0 ? field(`${Number(np.tuning)} Hz`) : undefined,
     timestamps: duration
       ? { start: Math.round(start), end: Math.round(start + (duration / rate) * 1000) }
       : { start: Math.round(start) },
     // Discord fetches https images itself; without a cover it shows the app icon.
     assets:
       typeof np.artUrl === 'string' && np.artUrl.startsWith('https://')
-        ? { large_image: np.artUrl, large_text: field(np.album || np.title) }
+        ? { large_image: np.artUrl, large_text: np.album ? field(np.album) : undefined }
         : undefined,
     instance: false,
   };

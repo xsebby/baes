@@ -112,11 +112,6 @@ pub fn to_activity(np: &NowPlaying) -> Value {
         Some(a) => format!("{} - {a}", np.title),
         None => np.title.clone(),
     };
-    // The card's second line: album (or artist), plus the tuning if one is on.
-    let mut state = album.or(artist).unwrap_or("Unknown artist").to_string();
-    if let Some(hz) = np.tuning.filter(|hz| *hz > 0.0) {
-        state = format!("{state} · {hz} Hz");
-    }
     let timestamps = if np.duration_sec > 0.0 {
         json!({ "start": start.round() as i64, "end": (start + np.duration_sec / rate * 1000.0).round() as i64 })
     } else {
@@ -127,14 +122,19 @@ pub fn to_activity(np: &NowPlaying) -> Value {
         // Show the song, not "bæs", next to your name in member lists.
         "status_display_type": 2, // 0 = app name, 1 = state, 2 = details
         "details": field(&details),
-        "state": field(&state),
         "timestamps": timestamps,
         "instance": false,
     });
     // Discord fetches https images itself; without a cover it shows the app icon.
+    // Second line only when tuned ("432 Hz"); the album is the third line.
+    if let Some(hz) = np.tuning.filter(|hz| *hz > 0.0) {
+        activity["state"] = json!(field(&format!("{hz} Hz")));
+    }
     if let Some(art) = np.art_url.as_deref().filter(|u| u.starts_with("https://")) {
-        let text = np.album.as_deref().filter(|a| !a.is_empty()).unwrap_or(&np.title);
-        activity["assets"] = json!({ "large_image": art, "large_text": field(text) });
+        activity["assets"] = json!({ "large_image": art });
+        if let Some(a) = album {
+            activity["assets"]["large_text"] = json!(field(a));
+        }
     }
     activity
 }

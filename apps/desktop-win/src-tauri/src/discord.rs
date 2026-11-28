@@ -105,11 +105,15 @@ fn now_ms() -> f64 {
 pub fn to_activity(np: &NowPlaying) -> Value {
     let rate = if np.rate > 0.0 { np.rate } else { 1.0 };
     let start = now_ms() - (np.position_sec.max(0.0) / rate) * 1000.0;
-    let mut state = np
-        .artist
-        .clone()
-        .filter(|a| !a.is_empty())
-        .unwrap_or_else(|| "Unknown artist".into());
+    let artist = np.artist.as_deref().filter(|a| !a.is_empty());
+    let album = np.album.as_deref().filter(|a| !a.is_empty());
+    // The line under your name: "808 - Lil Uzi Vert".
+    let details = match artist {
+        Some(a) => format!("{} - {a}", np.title),
+        None => np.title.clone(),
+    };
+    // The card's second line: album (or artist), plus the tuning if one is on.
+    let mut state = album.or(artist).unwrap_or("Unknown artist").to_string();
     if let Some(hz) = np.tuning.filter(|hz| *hz > 0.0) {
         state = format!("{state} · {hz} Hz");
     }
@@ -122,7 +126,7 @@ pub fn to_activity(np: &NowPlaying) -> Value {
         "type": 2, // "Listening to"
         // Show the song, not "bæs", next to your name in member lists.
         "status_display_type": 2, // 0 = app name, 1 = state, 2 = details
-        "details": field(&np.title),
+        "details": field(&details),
         "state": field(&state),
         "timestamps": timestamps,
         "instance": false,

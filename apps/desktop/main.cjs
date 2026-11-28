@@ -48,9 +48,14 @@ function toActivity(np) {
     type: 2, // "Listening to"
     // Show the song, not "bæs", next to your name in member lists.
     status_display_type: 2, // 0 = app name, 1 = state, 2 = details
-    details: field(np.title),
+    // The line under your name: "808 - Lil Uzi Vert".
+    details: field(np.artist ? `${np.title} - ${np.artist}` : np.title),
+    // The card's second line: album (or artist), plus the tuning if one is on.
     state: field(
-      [np.artist || 'Unknown artist', Number(np.tuning) > 0 ? `${Number(np.tuning)} Hz` : '']
+      [
+        np.album || np.artist || 'Unknown artist',
+        Number(np.tuning) > 0 ? `${Number(np.tuning)} Hz` : '',
+      ]
         .filter(Boolean)
         .join(' · '),
     ),

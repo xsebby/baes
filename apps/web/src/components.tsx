@@ -270,6 +270,8 @@ export function PlayerBar({ onExpand }: { onExpand?: () => void }) {
     transferTo,
     canPickSpeaker,
     pickSpeaker,
+    bassBoost,
+    setBassBoost,
   } = usePlayer();
   const { likedIds, toggleLike } = useLikes();
   const [dragSec, setDragSec] = useState<number | null>(null);
@@ -500,6 +502,27 @@ export function PlayerBar({ onExpand }: { onExpand?: () => void }) {
                   </button>
                 </div>
               </div>
+              {!elsewhere && (
+                <div className="sp-bass">
+                  <span className="muted small">Bass boost</span>
+                  <div className="sp-mode">
+                    {[
+                      [0, 'Off'],
+                      [4, 'Low'],
+                      [8, 'Mid'],
+                      [12, 'High'],
+                    ].map(([db, label]) => (
+                      <button
+                        key={db}
+                        className={`opt${bassBoost === db ? ' active' : ''}`}
+                        onClick={() => setBassBoost(db as number)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="sp-tuning">
                 <span className="muted small">Tuning</span>
                 <div className="sp-tuning-grid">

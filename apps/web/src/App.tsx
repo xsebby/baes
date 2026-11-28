@@ -1,3 +1,4 @@
+import { ColorPicker } from './color-picker';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { PlaylistSummary, Track } from '@baes/core';
 import { AuthProvider, useAuth } from './state';
@@ -178,34 +179,11 @@ function AppearanceModal({ onClose }: { onClose: () => void }) {
         <h3>Appearance</h3>
 
         <div className="muted small">Accent</div>
-        <div className="swatches">
-          {ACCENTS.map((a) => (
-            <button
-              key={a.value}
-              className={`swatch${theme.accent === a.value ? ' active' : ''}`}
-              style={{ background: a.value }}
-              title={a.name}
-              onClick={() => update({ accent: a.value })}
-            />
-          ))}
-          <label
-            className={`swatch${!ACCENTS.some((a) => a.value === theme.accent) ? ' active' : ''}`}
-            title="Custom color"
-            style={{
-              background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)',
-              display: 'inline-block',
-              cursor: 'pointer',
-              overflow: 'hidden',
-            }}
-          >
-            <input
-              type="color"
-              value={theme.accent}
-              style={{ opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
-              onChange={(e) => update({ accent: e.target.value })}
-            />
-          </label>
-        </div>
+        <ColorPicker
+          value={theme.accent}
+          presets={ACCENTS}
+          onChange={(accent) => update({ accent })}
+        />
 
         <div className="muted small">Panels</div>
         <div className="opt-row">

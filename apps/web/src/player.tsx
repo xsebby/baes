@@ -48,9 +48,14 @@ interface PlayerState {
   /** AirPlay / Cast picker, where the browser has one. */
   canPickSpeaker: boolean;
   pickSpeaker: () => void;
+  /** Bass boost in dB, one of BASS_LEVELS (this device only). */
+  bassBoost: number;
+  setBassBoost: (db: number) => void;
 }
 
 const MAX_SENT_QUEUE = 500;
+/** Bass boost steps in dB: off, low, medium, high. */
+export const BASS_LEVELS = [0, 4, 8, 12];
 
 /** At most MAX_SENT_QUEUE tracks around `track`, for handing a queue to another device. */
 function queueAround(queue: Track[], track: Track) {
@@ -115,6 +120,30 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const freqRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
 
+  // Bass boost in dB (0 = off). Local to this device; remembered.
+  const [bassBoost, setBassBoostState] = useState(() => {
+    const db = Number(readSetting('baes.bassBoost'));
+    return BASS_LEVELS.includes(db) ? db : 0;
+  });
+  const bassBoostRef = useRef(bassBoost);
+  const bassRef = useRef<{ bass: BiquadFilterNode; headroom: GainNode } | null>(null);
+  const applyBass = useCallback((db: number) => {
+    const nodes = bassRef.current;
+    if (!nodes) return;
+    const t = nodes.bass.context.currentTime;
+    nodes.bass.gain.setTargetAtTime(db, t, 0.05);
+    nodes.headroom.gain.setTargetAtTime(Math.pow(10, (-db * 0.5) / 20), t, 0.05);
+  }, []);
+  const setBassBoost = useCallback(
+    (db: number) => {
+      bassBoostRef.current = db;
+      setBassBoostState(db);
+      applyBass(db);
+      writeSetting('baes.bassBoost', String(db));
+    },
+    [applyBass],
+  );
+
   // Lazily wire the analyser on first play (AudioContext needs a user gesture).
   const ensureAnalyser = useCallback(() => {
     if (analyserRef.current) return;
@@ -124,17 +153,27 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         (window as never as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new Ctx();
       const src = ctx.createMediaElementSource(audioRef.current);
+      // Bass boost: a low shelf, with the volume pulled down a bit to match so
+      // boosted kicks don't clip.
+      const bass = ctx.createBiquadFilter();
+      bass.type = 'lowshelf';
+      bass.frequency.value = 120;
+      const headroom = ctx.createGain();
+      bassRef.current = { bass, headroom };
+      applyBass(bassBoostRef.current);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 256;
       analyser.smoothingTimeConstant = 0.82;
-      src.connect(analyser);
+      src.connect(bass);
+      bass.connect(headroom);
+      headroom.connect(analyser);
       analyser.connect(ctx.destination);
       analyserRef.current = analyser;
       freqRef.current = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
     } catch {
       // analysis unavailable — visuals fall back to time-based animation
     }
-  }, []);
+  }, [applyBass]);
 
   const getLevel = useCallback((): number => {
     const analyser = analyserRef.current;
@@ -219,6 +258,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     const onDur = () => setDurationSec(audio.duration || 0);
     const onPlay = () => {
       ensureAnalyser();
+      // Started without a click (e.g. from another device): the audio graph
+      // may begin suspended, which would play silence.
+      const ctx = analyserRef.current?.context as AudioContext | undefined;
+      if (ctx?.state === 'suspended') void ctx.resume().catch(() => {});
       setPlaying(true);
     };
     const onPause = () => setPlaying(false);
@@ -611,6 +654,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       transferTo,
       canPickSpeaker,
       pickSpeaker,
+      bassBoost,
+      setBassBoost,
     }),
     [
       controls,
@@ -626,6 +671,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       transferTo,
       canPickSpeaker,
       pickSpeaker,
+      bassBoost,
+      setBassBoost,
     ],
   );
 

@@ -8,11 +8,15 @@ export interface ThemeSettings {
 
 export const ACCENTS: { name: string; value: string }[] = [
   { name: 'Sky', value: '#8ab4ff' },
-  { name: 'Violet', value: '#b18aff' },
-  { name: 'Rosé', value: '#ff8ab4' },
+  { name: 'Ocean', value: '#5ec8f2' },
   { name: 'Mint', value: '#7dd8a8' },
+  { name: 'Lime', value: '#c6e86b' },
   { name: 'Amber', value: '#ffc27d' },
+  { name: 'Coral', value: '#ff9a76' },
   { name: 'Crimson', value: '#ff6b6b' },
+  { name: 'Rosé', value: '#ff8ab4' },
+  { name: 'Violet', value: '#b18aff' },
+  { name: 'Silver', value: '#d6d6e0' },
 ];
 
 const KEY = 'baes.theme';

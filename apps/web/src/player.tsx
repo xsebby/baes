@@ -39,6 +39,8 @@ interface PlayerState {
   setPreservePitch: (b: boolean) => void;
   /** 0..1 smoothed audio energy for reactive visuals; 0 when unavailable. */
   getLevel: () => number;
+  /** Frequency magnitudes (0..255, low to high), or null when unavailable. */
+  getSpectrum: () => Uint8Array | null;
   /** Your other open players (desktop app, other browsers), and this one. */
   devices: ConnectDevice[];
   selfId: string;
@@ -162,7 +164,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       bassRef.current = { bass, headroom };
       applyBass(bassBoostRef.current);
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
+      analyser.fftSize = 512;
       analyser.smoothingTimeConstant = 0.82;
       src.connect(bass);
       bass.connect(headroom);
@@ -174,6 +176,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       // analysis unavailable — visuals fall back to time-based animation
     }
   }, [applyBass]);
+
+  const getSpectrum = useCallback((): Uint8Array | null => {
+    const analyser = analyserRef.current;
+    const buf = freqRef.current;
+    if (!analyser || !buf) return null;
+    analyser.getByteFrequencyData(buf);
+    return buf;
+  }, []);
 
   const getLevel = useCallback((): number => {
     const analyser = analyserRef.current;
@@ -648,6 +658,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       toggleShuffle,
       setVolume,
       getLevel: followed ? () => 0 : getLevel,
+      getSpectrum: followed ? () => null : getSpectrum,
       devices,
       selfId: self.id,
       activeDevice,
@@ -665,6 +676,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setVolume,
       followed,
       getLevel,
+      getSpectrum,
       devices,
       self.id,
       activeDevice,

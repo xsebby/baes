@@ -2859,3 +2859,27 @@ body.electron.vibrancy.panels-tinted .sidebar {
 .cpick-hex:focus {
   border-color: var(--accent);
 }
+
+/* ==== "Speaker" fullscreen visualizer ==== */
+.fs-style-speaker {
+  background: radial-gradient(ellipse at 50% 40%, #15151d 0%, #050507 70%);
+}
+.viz-particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+.viz-speaker {
+  width: min(66vh, 84vw);
+  height: min(66vh, 84vw);
+  margin: -4vh 0 -2vh;
+  will-change: transform;
+}
+.viz-speaker canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}

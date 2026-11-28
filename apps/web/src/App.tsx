@@ -211,6 +211,7 @@ function AppearanceModal({ onClose }: { onClose: () => void }) {
               ['aurora', 'Aurora'],
               ['pulse', 'Pulse'],
               ['minimal', 'Minimal'],
+              ['speaker', 'Speaker'],
             ] as const
           ).map(([key, label]) => (
             <button

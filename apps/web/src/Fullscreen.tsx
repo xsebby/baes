@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatSeconds, useAuth } from './state';
 import { usePlayer } from './player';
 import { loadTheme } from './theme';
+import { SpeakerVisualizer } from './visualizer';
 import { NextIcon, PauseIcon, PlayIcon, PreviousIcon, ShuffleIcon } from './player-icons';
 
 /** Average color of a region of the cover, sampled via canvas. */
@@ -56,7 +57,9 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
   const [dragSec, setDragSec] = useState<number | null>(null);
   const fsStyle = loadTheme().fsStyle;
   const rootRef = useRef<HTMLDivElement>(null);
-  const { getLevel } = usePlayer();
+  const { getLevel, getSpectrum } = usePlayer();
+  const particlesRef = useRef<HTMLCanvasElement>(null);
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
 
   // NCS-style reactivity: pump the smoothed audio level into a CSS variable.
   useEffect(() => {
@@ -106,6 +109,7 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
     <div ref={rootRef} className={`fs fs-style-${fsStyle}`} onDoubleClick={onClose}>
       <div className="fs-bg" aria-hidden>
         {fsStyle !== 'minimal' &&
+          fsStyle !== 'speaker' &&
           colors.map((c, i) => (
             <div key={i} className={`fs-blob fs-blob-${i}`} style={{ background: c }} />
           ))}
@@ -123,12 +127,23 @@ export function FullscreenPlayer({ onClose }: { onClose: () => void }) {
         )}
       </div>
 
+      {fsStyle === 'speaker' && <canvas ref={particlesRef} className="viz-particles" aria-hidden />}
+
       <button className="fs-close" onClick={onClose} title="Exit fullscreen (Esc)">
         ✕
       </button>
 
       <div className="fs-center">
-        {artSrc ? (
+        {fsStyle === 'speaker' ? (
+          <SpeakerVisualizer
+            particlesRef={particlesRef}
+            artSrc={current.artUrl ? client.artUrl(current.artUrl, 640) : null}
+            color={accent || '#8ab4ff'}
+            playing={playing}
+            getSpectrum={getSpectrum}
+            getLevel={getLevel}
+          />
+        ) : artSrc ? (
           <img className={`fs-art${playing ? '' : ' paused'}`} src={artSrc} alt="" />
         ) : (
           <div className="fs-art fs-art-empty">♪</div>

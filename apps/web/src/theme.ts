@@ -1,7 +1,7 @@
 export interface ThemeSettings {
   accent: string;
   /** Fullscreen background style */
-  fsStyle: 'aurora' | 'pulse' | 'minimal';
+  fsStyle: 'aurora' | 'pulse' | 'minimal' | 'speaker';
   /** Panel look: solid, translucent glass, or accent-tinted glass */
   panels: 'opaque' | 'clear' | 'tinted';
 }

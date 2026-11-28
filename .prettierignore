@@ -4,3 +4,6 @@ build
 .expo
 pnpm-lock.yaml
 packages/db/drizzle
+
+apps/desktop-win/src-tauri/gen
+apps/desktop-win/src-tauri/target
